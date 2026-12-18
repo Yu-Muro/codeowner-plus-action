@@ -55,7 +55,7 @@ Team lookup requires permission to read organization members. Do not assume the 
 
 ### native (default)
 
-Waits for GitHub to assign code owners. Once a user in the configured code owner pool has a review request or a submitted review, the action randomly selects any missing additional reviewers. A request to someone outside that pool does not count as code owner assignment.
+Waits for GitHub to assign code owners. Once a user in the configured code owner pool has a review request or a submitted `APPROVED` or `CHANGES_REQUESTED` review, the action randomly selects any missing additional reviewers. A request to someone outside that pool does not count as code owner assignment.
 
 The intended setup is a team listed in CODEOWNERS with GitHub team auto assignment configured to select one member. That team setting also affects other repositories using the same team. This action does not modify team settings or branch approval requirements.
 
@@ -70,7 +70,7 @@ This mode also preserves existing requests. It does not reduce requests that Git
 ## Reruns and existing reviews
 
 - Existing review requests are never removed or replaced.
-- Submitted reviews with state `APPROVED`, `CHANGES_REQUESTED`, or `COMMENTED` count toward the target, and those users are not requested again. `DISMISSED`, `PENDING`, and bot reviews do not count.
+- Only reviews from users associated with the repository as `OWNER`, `MEMBER`, or `COLLABORATOR` count. `APPROVED` and `CHANGES_REQUESTED` count toward both the code owner and total targets; `COMMENTED` counts only toward the total. A code owner who only commented may be requested again in direct mode. `DISMISSED`, `PENDING`, bot reviews, and reviews from other associations do not count.
 - The PR author and existing reviewers are excluded. Usernames are deduplicated without regard to case.
 - Counts specify a minimum number of code owners and a target total. The default is three people, including at least one code owner. The additional candidate pool may include other code owners.
 - Manually added reviewers count toward the total. Existing reviewers above the target are preserved.
@@ -98,12 +98,12 @@ The target total must not exceed 15 people. Insufficient candidates, API errors,
 
 ## Outputs
 
-| Output                 | Description                                                         |
-| ---------------------- | ------------------------------------------------------------------- |
-| `code-owner-reviewers` | JSON array of users counted as code owners                          |
-| `additional-reviewers` | JSON array of additional reviewers newly selected in this run       |
-| `requested-reviewers`  | JSON array of new review requests; planned requests in dry-run mode |
-| `status`               | `requested`, `planned`, `unchanged`, or `skipped`                   |
+| Output                 | Description                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `code-owner-reviewers` | JSON array of all recognized or newly selected code owners, including those above the minimum |
+| `additional-reviewers` | JSON array of additional reviewers newly selected in this run                                 |
+| `requested-reviewers`  | JSON array of new review requests; planned requests in dry-run mode                           |
+| `status`               | `requested`, `planned`, `unchanged`, or `skipped`                                             |
 
 Outputs contain reviewer usernames. The action's normal logs show only counts and status, without tokens or API response bodies.
 

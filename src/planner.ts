@@ -37,6 +37,7 @@ export function plan({
   candidates,
   requested = [],
   reviewed = [],
+  ownerReviewed = [],
   ownerCount = 1,
   additionalCount = 2,
   mode = 'native',
@@ -47,6 +48,7 @@ export function plan({
   candidates: string[];
   requested?: string[];
   reviewed?: string[];
+  ownerReviewed?: string[];
   ownerCount?: number;
   additionalCount?: number;
   mode?: 'native' | 'direct';
@@ -58,14 +60,14 @@ export function plan({
     );
   const ownerPool = normalize(owners);
   const occupied = new Set(normalize([...requested, ...reviewed]));
-  const existingOwners = ownerPool.filter((login) => occupied.has(login));
+  const ownerParticipation = new Set(normalize([...requested, ...ownerReviewed]));
+  const existingOwners = ownerPool.filter((login) => ownerParticipation.has(login));
   const missingOwners = Math.max(0, ownerCount - existingOwners.length);
   if (missingOwners && mode === 'native') return { waiting: true };
-  const availableOwners = ownerPool.filter((login) => !occupied.has(login));
+  const availableOwners = ownerPool.filter((login) => !ownerParticipation.has(login));
   if (availableOwners.length < missingOwners)
     throw new Error('Not enough eligible code-owner candidates.');
   const selectedOwners = pick(availableOwners, missingOwners, random);
-  const countedOwners = [...existingOwners, ...selectedOwners].slice(0, ownerCount);
   for (const login of selectedOwners) occupied.add(login);
   const missingAdditional = Math.max(0, ownerCount + additionalCount - occupied.size);
   const available = normalize(candidates).filter((login) => !occupied.has(login));
@@ -74,9 +76,12 @@ export function plan({
   const additional = pick(available, missingAdditional, random);
   return {
     waiting: false,
-    owners: countedOwners,
+    owners: [
+      ...existingOwners,
+      ...selectedOwners,
+      ...additional.filter((login) => ownerPool.includes(login)),
+    ],
     additional,
     requests: [...selectedOwners, ...additional],
-    existingCount: occupied.size - selectedOwners.length,
   };
 }

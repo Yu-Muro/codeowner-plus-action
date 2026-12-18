@@ -121,7 +121,11 @@ test('rerun with three requests is unchanged even when extras are owners too', (
   assert.deepEqual(result.requests, []);
 });
 test('submitted reviews count toward target and are not requested again', () => {
-  const result = planning({ requested: ['example-a'], reviewed: ['example-owner', 'example-b'] });
+  const result = planning({
+    requested: ['example-a'],
+    reviewed: ['example-owner', 'example-b'],
+    ownerReviewed: ['example-owner'],
+  });
   assert(!result.waiting);
   assert.deepEqual(result.requests, []);
 });
@@ -194,9 +198,13 @@ test('approved owner counts but bot and dismissed reviews do not', async () => {
   const { client, posts } = fixture({
     states: [pr(['example-a'])],
     reviews: [
-      { user: { login: 'example-owner' }, state: 'APPROVED' },
-      { user: { login: 'example-b' }, state: 'DISMISSED' },
-      { user: { login: 'example-b', type: 'Bot' }, state: 'COMMENTED' },
+      { user: { login: 'example-owner' }, state: 'APPROVED', author_association: 'MEMBER' },
+      { user: { login: 'example-b' }, state: 'DISMISSED', author_association: 'MEMBER' },
+      {
+        user: { login: 'example-b', type: 'Bot' },
+        state: 'COMMENTED',
+        author_association: 'COLLABORATOR',
+      },
     ],
   });
   await execute(client);
@@ -284,4 +292,100 @@ test('compiled entry point fails cleanly without token', () => {
   const result = spawnSync(process.execPath, ['dist/index.js'], { encoding: 'utf8', env: {} });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /A GitHub token is required/);
+});
+
+for (const association of ['NONE', 'CONTRIBUTOR', 'FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR']) {
+  test(`untrusted ${association} reviews do not fill additional slots`, async () => {
+    const { client, posts } = fixture({
+      reviews: [
+        { user: { login: 'example-a' }, state: 'COMMENTED', author_association: association },
+      ],
+    });
+    await execute(client);
+    assert.equal(posts[0].length, 2);
+    assert(posts[0].includes('example-a'));
+  });
+}
+for (const association of ['OWNER', 'MEMBER', 'COLLABORATOR']) {
+  test(`trusted ${association} comments count toward additional slots`, async () => {
+    const { client, posts } = fixture({
+      reviews: [
+        { user: { login: 'example-a' }, state: 'COMMENTED', author_association: association },
+      ],
+    });
+    await execute(client);
+    assert.deepEqual(posts, [['example-b']]);
+  });
+}
+test('a commented owner alone does not satisfy native owner count', async () => {
+  const { client, posts } = fixture({
+    states: [pr([])],
+    reviews: [
+      { user: { login: 'example-owner' }, state: 'COMMENTED', author_association: 'MEMBER' },
+    ],
+  });
+  await assert.rejects(execute(client), /enable team auto assignment/);
+  assert.deepEqual(posts, []);
+});
+test('direct mode can request an owner again after a comment-only review', async () => {
+  const { client, posts } = fixture({
+    states: [pr([])],
+    reviews: [
+      { user: { login: 'example-owner' }, state: 'COMMENTED', author_association: 'MEMBER' },
+    ],
+  });
+  await execute(client, { config: { ...config, mode: 'direct' } });
+  assert.equal(posts[0].length, 3);
+  assert(posts[0].includes('example-owner'));
+});
+for (const state of ['APPROVED', 'CHANGES_REQUESTED']) {
+  test(`trusted ${state} review satisfies owner count`, async () => {
+    const { client, posts } = fixture({
+      states: [pr([])],
+      reviews: [{ user: { login: 'example-owner' }, state, author_association: 'MEMBER' }],
+    });
+    await execute(client);
+    assert.equal(posts[0].length, 2);
+    assert(!posts[0].includes('example-owner'));
+  });
+}
+test('untrusted approval cannot satisfy native owner count', async () => {
+  const { client, posts } = fixture({
+    states: [pr([])],
+    reviews: [{ user: { login: 'example-owner' }, state: 'APPROVED', author_association: 'NONE' }],
+  });
+  await assert.rejects(execute(client), /Timed out/);
+  assert.deepEqual(posts, []);
+});
+test('outputs all existing owners above the minimum', () => {
+  const result = planning({
+    owners: ['example-owner', 'example-owner2'],
+    requested: ['example-owner', 'example-owner2', 'example-a'],
+  });
+  assert(!result.waiting);
+  assert.deepEqual(result.owners, ['example-owner', 'example-owner2']);
+  assert.deepEqual(result.requests, []);
+});
+test('outputs owners chosen through the additional candidate pool', () => {
+  const result = planning({ owners: ['example-owner', 'example-a'] });
+  assert(!result.waiting);
+  assert.deepEqual(result.owners, ['example-owner', 'example-a']);
+});
+test('accepts underscore in team slug but rejects unsafe paths', () => {
+  const values: Record<string, string> = {
+    'code-owner-team': 'example-org/example_team',
+    reviewers: 'example-a,example-b',
+  };
+  assert.equal(options((name) => values[name] || '').team, 'example-org/example_team');
+  for (const slug of [
+    '../team',
+    'example-org/../team',
+    'example-org/team?x=1',
+    'example-org/team#x',
+    'example-org/team%2fother',
+  ]) {
+    assert.throws(() =>
+      options((name) => (name === 'code-owner-team' ? slug : values[name] || '')),
+    );
+  }
 });

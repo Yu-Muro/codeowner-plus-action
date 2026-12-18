@@ -17,6 +17,7 @@ export interface Event {
 export interface Review {
   user: User | null;
   state: string;
+  author_association: string;
 }
 export interface Config {
   owners: string[];
@@ -33,7 +34,6 @@ export interface Plan {
   owners: string[];
   additional: string[];
   requests: string[];
-  existingCount: number;
 }
 export interface Result {
   owners: string[];

@@ -35,7 +35,7 @@ inputs:
     default: "false"
 outputs:
   code-owner-reviewers:
-    description: JSON array of the code-owner reviewers counted by the plan.
+    description: JSON array of all recognized or newly selected code-owner reviewers, including those above the minimum count.
   additional-reviewers:
     description: JSON array of additional reviewers selected by this run.
   requested-reviewers:

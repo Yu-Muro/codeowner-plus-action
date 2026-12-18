@@ -64,7 +64,7 @@ export function options(input: (name: string) => string): Config {
   if (!['true', 'false'].includes(dryRun)) throw new Error('dry-run must be true or false.');
   const owners = usernames(input('code-owner-reviewers'));
   const team = input('code-owner-team');
-  if (team && !/^[a-z0-9-]+\/[a-z0-9-]+$/i.test(team))
+  if (team && !/^[a-z0-9-]+\/[a-z0-9_-]+$/i.test(team))
     throw new Error('code-owner-team must use org/team format.');
   if (!owners.length && !team) throw new Error('Provide code-owner-reviewers or code-owner-team.');
   const candidates = usernames(input('reviewers'));
@@ -135,14 +135,16 @@ export async function run({
     if (elapsed > 0) current = await client.request<PullRequest>('GET', base);
     if (skipped()) return { ...empty, status: 'skipped' };
     const reviews = await client.list<Review>(`${base}/reviews`);
-    const reviewed = reviews.flatMap((review) => {
-      const user = review.user;
-      return user &&
-        user.type !== 'Bot' &&
-        ['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'].includes(review.state)
-        ? [user.login]
-        : [];
-    });
+    const trustedReviews = reviews.filter((review) =>
+      ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(review.author_association),
+    );
+    const reviewersFor = (states: string[]) =>
+      trustedReviews.flatMap((review) => {
+        const user = review.user;
+        return user && user.type !== 'Bot' && states.includes(review.state) ? [user.login] : [];
+      });
+    const reviewed = reviewersFor(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED']);
+    const ownerReviewed = reviewersFor(['APPROVED', 'CHANGES_REQUESTED']);
     const result = plan({
       ...config,
       owners,
@@ -151,12 +153,13 @@ export async function run({
         .filter((user) => user.type !== 'Bot')
         .map((user) => user.login),
       reviewed,
+      ownerReviewed,
       random,
     });
     if (result.waiting) {
       if (elapsed >= config.waitSeconds) {
         throw new Error(
-          'Timed out waiting for an eligible code-owner reviewer. Check the owner pool and native team assignment settings. No review requests were changed.',
+          'Timed out waiting for an eligible code-owner reviewer. Check the owner pool. If only a team review request exists, enable team auto assignment to select individual reviewers or use mode=direct. No review requests were changed.',
         );
       }
       await sleep(Math.min(5, config.waitSeconds - elapsed) * 1000);

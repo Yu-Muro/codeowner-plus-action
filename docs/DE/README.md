@@ -55,7 +55,7 @@ Die Teamabfrage benötigt Leserechte für Organisationsmitglieder. Es wird nicht
 
 ### native (Standard)
 
-Wartet, bis GitHub Codeverantwortliche zugewiesen hat. Erst wenn eine Person aus dem konfigurierten Kandidatenkreis eine Review-Anfrage erhalten oder bereits ein Review abgegeben hat, werden fehlende zusätzliche Reviewer zufällig ausgewählt. Eine Anfrage an eine Person außerhalb dieses Kreises zählt nicht als Zuweisung eines Codeverantwortlichen.
+Wartet, bis GitHub Codeverantwortliche zugewiesen hat. Erst wenn eine Person aus dem konfigurierten Kandidatenkreis eine Review-Anfrage erhalten oder bereits ein Review mit `APPROVED` oder `CHANGES_REQUESTED` abgegeben hat, werden fehlende zusätzliche Reviewer zufällig ausgewählt. Eine Anfrage an eine Person außerhalb dieses Kreises zählt nicht als Zuweisung eines Codeverantwortlichen.
 
 Vorgesehen ist ein Team in CODEOWNERS, dessen automatische GitHub-Zuweisung auf eine Person eingestellt ist. Diese Teameinstellung wirkt sich auch auf andere Repositories aus, die dasselbe Team nutzen. Die Action ändert weder Teameinstellungen noch Genehmigungsanforderungen für Branches.
 
@@ -70,7 +70,7 @@ Auch dieser Modus löscht keine bestehenden Anfragen. Er reduziert nicht die Anf
 ## Erneute Ausführung und bestehende Reviews
 
 - Bestehende Review-Anfragen werden weder gelöscht noch ersetzt.
-- Abgegebene Reviews mit `APPROVED`, `CHANGES_REQUESTED` oder `COMMENTED` werden mitgezählt; dieselben Personen werden nicht erneut angefragt. `DISMISSED`, `PENDING` und Bot-Reviews zählen nicht.
+- Es zählen nur Reviews von Personen mit der Repository-Zuordnung `OWNER`, `MEMBER` oder `COLLABORATOR`. `APPROVED` und `CHANGES_REQUESTED` zählen für die Mindestanzahl an Codeverantwortlichen und die Gesamtzahl; `COMMENTED` zählt nur für die Gesamtzahl. Im Modus direct kann eine codeverantwortliche Person, die nur kommentiert hat, erneut angefragt werden. `DISMISSED`, `PENDING`, Bot-Reviews und Reviews anderer Zuordnungen zählen nicht.
 - Der PR-Autor und vorhandene Reviewer werden ausgeschlossen. Duplikate werden ohne Beachtung der Groß- und Kleinschreibung entfernt.
 - Die Zahlen bestimmen eine Mindestanzahl an Codeverantwortlichen und eine Zielgesamtzahl. Standardmäßig sind es drei Personen, darunter mindestens eine codeverantwortliche Person. Weitere Codeverantwortliche dürfen im zusätzlichen Kandidatenkreis enthalten sein.
 - Manuell hinzugefügte Reviewer zählen zur Gesamtzahl. Liegt die vorhandene Anzahl über dem Ziel, bleibt sie erhalten.
@@ -98,12 +98,12 @@ Die Zielgesamtzahl darf 15 Personen nicht überschreiten. Fehlende Kandidaten, A
 
 ## Ausgaben
 
-| Ausgabe                | Beschreibung                                                         |
-| ---------------------- | -------------------------------------------------------------------- |
-| `code-owner-reviewers` | JSON-Array der als Codeverantwortliche gezählten Personen            |
-| `additional-reviewers` | JSON-Array der in diesem Lauf neu ausgewählten zusätzlichen Reviewer |
-| `requested-reviewers`  | JSON-Array neuer Review-Anfragen; bei dry-run die geplanten Anfragen |
-| `status`               | `requested`, `planned`, `unchanged` oder `skipped`                   |
+| Ausgabe                | Beschreibung                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `code-owner-reviewers` | JSON-Array aller erkannten oder neu ausgewählten Codeverantwortlichen, auch über die Mindestanzahl hinaus |
+| `additional-reviewers` | JSON-Array der in diesem Lauf neu ausgewählten zusätzlichen Reviewer                                      |
+| `requested-reviewers`  | JSON-Array neuer Review-Anfragen; bei dry-run die geplanten Anfragen                                      |
+| `status`               | `requested`, `planned`, `unchanged` oder `skipped`                                                        |
 
 Ausgaben enthalten Benutzernamen. Die normalen Logs der Action enthalten nur Status und Anzahl, keine Tokens oder API-Antworttexte.
 

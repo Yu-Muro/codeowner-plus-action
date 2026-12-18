@@ -55,7 +55,7 @@ Consultar el equipo requiere permiso de lectura de los miembros de la organizaci
 
 ### native (predeterminado)
 
-Espera a que GitHub asigne propietarios del código. Solo considera completada la asignación cuando un usuario del grupo de propietarios configurado tiene una solicitud de revisión o una revisión ya enviada. Después elige al azar los revisores adicionales que falten. Una solicitud a un usuario ajeno a ese grupo no cuenta como asignación de propietario.
+Espera a que GitHub asigne propietarios del código. Solo considera completada la asignación cuando un usuario del grupo de propietarios configurado tiene una solicitud de revisión o una revisión enviada con estado `APPROVED` o `CHANGES_REQUESTED`. Después elige al azar los revisores adicionales que falten. Una solicitud a un usuario ajeno a ese grupo no cuenta como asignación de propietario.
 
 El caso previsto es un equipo en CODEOWNERS cuya asignación automática de GitHub esté configurada para un miembro. Esa configuración también afecta a otros repositorios que compartan el equipo. La Action no cambia la configuración del equipo ni los requisitos de aprobación de las ramas.
 
@@ -70,7 +70,7 @@ No elimina solicitudes existentes ni reduce a una sola persona las solicitudes q
 ## Reejecuciones y revisiones existentes
 
 - No elimina ni sustituye solicitudes de revisión existentes.
-- Cuenta las revisiones enviadas con estado `APPROVED`, `CHANGES_REQUESTED` o `COMMENTED` y no vuelve a solicitar revisión a esas personas. No cuenta `DISMISSED`, `PENDING` ni revisiones de bots.
+- Solo cuentan las revisiones de usuarios cuya relación con el repositorio sea `OWNER`, `MEMBER` o `COLLABORATOR`. `APPROVED` y `CHANGES_REQUESTED` cuentan para el mínimo de propietarios y el total; `COMMENTED` solo para el total. En modo direct se puede volver a solicitar revisión a un propietario que solo haya comentado. No cuentan `DISMISSED`, `PENDING`, las revisiones de bots ni las de usuarios con otras relaciones.
 - Excluye al autor del PR y a los revisores existentes; elimina duplicados sin distinguir mayúsculas de minúsculas.
 - Los recuentos representan un mínimo de propietarios y un objetivo total. Por defecto, son tres personas con al menos un propietario. El grupo adicional puede incluir a otros propietarios.
 - Las asignaciones manuales cuentan para el total. Si ya se supera el objetivo, se conservan.
@@ -98,12 +98,12 @@ El objetivo total no debe superar 15 personas. La falta de candidatos, los error
 
 ## Salidas
 
-| Salida                 | Descripción                                                         |
-| ---------------------- | ------------------------------------------------------------------- |
-| `code-owner-reviewers` | Array JSON de usuarios contados como propietarios                   |
-| `additional-reviewers` | Array JSON de revisores adicionales seleccionados en esta ejecución |
-| `requested-reviewers`  | Array JSON de nuevas solicitudes; con dry-run, las previstas        |
-| `status`               | `requested`, `planned`, `unchanged` o `skipped`                     |
+| Salida                 | Descripción                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `code-owner-reviewers` | Array JSON de todos los propietarios reconocidos o recién seleccionados, incluidos los que superan el mínimo |
+| `additional-reviewers` | Array JSON de revisores adicionales seleccionados en esta ejecución                                          |
+| `requested-reviewers`  | Array JSON de nuevas solicitudes; con dry-run, las previstas                                                 |
+| `status`               | `requested`, `planned`, `unchanged` o `skipped`                                                              |
 
 Las salidas contienen nombres de usuario. Los registros normales de la Action solo muestran el estado y los recuentos, sin tokens ni cuerpos de respuestas de la API.
 

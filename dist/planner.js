@@ -23,19 +23,19 @@ function pick(pool, count, random) {
     }
     return result.slice(0, count);
 }
-export function plan({ author, owners, candidates, requested = [], reviewed = [], ownerCount = 1, additionalCount = 2, mode = 'native', random = Math.random, }) {
+export function plan({ author, owners, candidates, requested = [], reviewed = [], ownerReviewed = [], ownerCount = 1, additionalCount = 2, mode = 'native', random = Math.random, }) {
     const normalize = (values) => [...new Set(values.map((value) => value.toLowerCase()))].filter((value) => value !== author.toLowerCase());
     const ownerPool = normalize(owners);
     const occupied = new Set(normalize([...requested, ...reviewed]));
-    const existingOwners = ownerPool.filter((login) => occupied.has(login));
+    const ownerParticipation = new Set(normalize([...requested, ...ownerReviewed]));
+    const existingOwners = ownerPool.filter((login) => ownerParticipation.has(login));
     const missingOwners = Math.max(0, ownerCount - existingOwners.length);
     if (missingOwners && mode === 'native')
         return { waiting: true };
-    const availableOwners = ownerPool.filter((login) => !occupied.has(login));
+    const availableOwners = ownerPool.filter((login) => !ownerParticipation.has(login));
     if (availableOwners.length < missingOwners)
         throw new Error('Not enough eligible code-owner candidates.');
     const selectedOwners = pick(availableOwners, missingOwners, random);
-    const countedOwners = [...existingOwners, ...selectedOwners].slice(0, ownerCount);
     for (const login of selectedOwners)
         occupied.add(login);
     const missingAdditional = Math.max(0, ownerCount + additionalCount - occupied.size);
@@ -45,9 +45,12 @@ export function plan({ author, owners, candidates, requested = [], reviewed = []
     const additional = pick(available, missingAdditional, random);
     return {
         waiting: false,
-        owners: countedOwners,
+        owners: [
+            ...existingOwners,
+            ...selectedOwners,
+            ...additional.filter((login) => ownerPool.includes(login)),
+        ],
         additional,
         requests: [...selectedOwners, ...additional],
-        existingCount: occupied.size - selectedOwners.length,
     };
 }
