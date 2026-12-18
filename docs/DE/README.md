@@ -49,13 +49,13 @@ Gib mindestens eine der folgenden Optionen an. Werden beide angegeben, werden di
 
 Die Action wertet keine CODEOWNERS-Muster aus und bestimmt nicht die Zuständigkeit für einzelne geänderte Dateien. Du musst sicherstellen, dass die Kandidaten den Codeverantwortlichen der betroffenen Dateien entsprechen. Bei einem Team empfiehlt es sich, dieses Team selbst in CODEOWNERS einzutragen.
 
-Die Teamabfrage benötigt Leserechte für Organisationsmitglieder. Es wird nicht vorausgesetzt, dass der übliche `GITHUB_TOKEN` dafür ausreicht. Übergib bei Bedarf über `token` etwa ein GitHub-App-Token mit Schreibrechten für Pull requests im Repository und Leserechten für Members in der Organisation. Bei einer Benutzernamenliste erfolgt keine Teamabfrage.
+Die Teamabfrage benötigt Leserechte für Organisationsmitglieder. Es wird nicht vorausgesetzt, dass der übliche `GITHUB_TOKEN` dafür ausreicht. Übergib bei Bedarf über `token` etwa ein GitHub-App-Token mit Schreibrechten für Pull requests im Repository und Leserechten für Members in der Organisation. Bei einer Benutzernamenliste erfolgt keine Teamabfrage. Für die Kollaboratorenabfrage verwenden GitHub-App-Tokens und detaillierte Zugriffstokens die Repository-Berechtigung Metadata (Lesen). Ergebnisse werden während eines Laufs pro Benutzer zwischengespeichert.
 
 ## Auswahlmodi
 
 ### native (Standard)
 
-Wartet, bis GitHub Codeverantwortliche zugewiesen hat. Erst wenn eine Person aus dem konfigurierten Kandidatenkreis eine Review-Anfrage erhalten oder bereits ein Review mit `APPROVED` oder `CHANGES_REQUESTED` abgegeben hat, werden fehlende zusätzliche Reviewer zufällig ausgewählt. Eine Anfrage an eine Person außerhalb dieses Kreises zählt nicht als Zuweisung eines Codeverantwortlichen.
+Wartet, bis eine konfigurierte codeverantwortliche Person eine Review-Anfrage oder ein gültiges abgegebenes Review hat. Liegt nur ein vertrauenswürdiges `COMMENTED`-Review ohne ausstehende Anfrage vor, wird diese Person erneut angefragt, statt auf eine Zeitüberschreitung zu warten. Anschließend werden fehlende zusätzliche Reviewer ohne Duplikate zufällig ausgewählt. Eine Anfrage an eine Person außerhalb des konfigurierten Kreises zählt nicht als Zuweisung eines Codeverantwortlichen.
 
 Vorgesehen ist ein Team in CODEOWNERS, dessen automatische GitHub-Zuweisung auf eine Person eingestellt ist. Diese Teameinstellung wirkt sich auch auf andere Repositories aus, die dasselbe Team nutzen. Die Action ändert weder Teameinstellungen noch Genehmigungsanforderungen für Branches.
 
@@ -70,7 +70,7 @@ Auch dieser Modus löscht keine bestehenden Anfragen. Er reduziert nicht die Anf
 ## Erneute Ausführung und bestehende Reviews
 
 - Bestehende Review-Anfragen werden weder gelöscht noch ersetzt.
-- Es zählen nur Reviews von Personen mit der Repository-Zuordnung `OWNER`, `MEMBER` oder `COLLABORATOR`. `APPROVED` und `CHANGES_REQUESTED` zählen für die Mindestanzahl an Codeverantwortlichen und die Gesamtzahl; `COMMENTED` zählt nur für die Gesamtzahl. Im Modus direct kann eine codeverantwortliche Person, die nur kommentiert hat, erneut angefragt werden. `DISMISSED`, `PENDING`, Bot-Reviews und Reviews anderer Zuordnungen zählen nicht.
+- Reviews mit der Zuordnung `OWNER`, `MEMBER` oder `COLLABORATOR` gelten als vertrauenswürdig. Bei anderen Zuordnungen prüft die API, ob die Person Repository-Kollaborator ist: HTTP 204 zählt das Review, HTTP 404 schließt es aus; andere Fehler stoppen den Lauf vor dem Senden von Anfragen. So werden private Organisationsmitgliedschaften erkannt, ohne allen externen Beitragenden zu vertrauen. `APPROVED` und `CHANGES_REQUESTED` zählen für die Mindestanzahl an Codeverantwortlichen und die Gesamtzahl; `COMMENTED` nur für die Gesamtzahl. In beiden Modi können Personen, die nur kommentiert haben, erneut angefragt werden. `DISMISSED`, `PENDING` und Bot-Reviews zählen nicht.
 - Der PR-Autor und vorhandene Reviewer werden ausgeschlossen. Duplikate werden ohne Beachtung der Groß- und Kleinschreibung entfernt.
 - Die Zahlen bestimmen eine Mindestanzahl an Codeverantwortlichen und eine Zielgesamtzahl. Standardmäßig sind es drei Personen, darunter mindestens eine codeverantwortliche Person. Weitere Codeverantwortliche dürfen im zusätzlichen Kandidatenkreis enthalten sein.
 - Manuell hinzugefügte Reviewer zählen zur Gesamtzahl. Liegt die vorhandene Anzahl über dem Ziel, bleibt sie erhalten.

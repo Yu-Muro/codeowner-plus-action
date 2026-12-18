@@ -49,13 +49,13 @@ Especifica al menos una de estas opciones. Si se indican ambas, se combinan los 
 
 La Action no interpreta los patrones de CODEOWNERS ni determina la propiedad de cada archivo modificado. Debes mantener los candidatos alineados con los propietarios de los archivos afectados. Si utilizas un equipo, se recomienda declarar ese mismo equipo en CODEOWNERS.
 
-Consultar el equipo requiere permiso de lectura de los miembros de la organización. No se presupone que el `GITHUB_TOKEN` habitual sea suficiente. Si es necesario, proporciona en `token` un token de GitHub App con escritura en Pull requests del repositorio y lectura de Members de la organización. Una lista de usuarios no requiere consultar el equipo.
+Consultar el equipo requiere permiso de lectura de los miembros de la organización. No se presupone que el `GITHUB_TOKEN` habitual sea suficiente. Si es necesario, proporciona en `token` un token de GitHub App con escritura en Pull requests del repositorio y lectura de Members de la organización. Una lista de usuarios no requiere consultar el equipo. La consulta de colaboradores utiliza el permiso de lectura de Metadata del repositorio para tokens de GitHub App y tokens de acceso detallados. Los resultados se almacenan por usuario durante cada ejecución.
 
 ## Modos de selección
 
 ### native (predeterminado)
 
-Espera a que GitHub asigne propietarios del código. Solo considera completada la asignación cuando un usuario del grupo de propietarios configurado tiene una solicitud de revisión o una revisión enviada con estado `APPROVED` o `CHANGES_REQUESTED`. Después elige al azar los revisores adicionales que falten. Una solicitud a un usuario ajeno a ese grupo no cuenta como asignación de propietario.
+Espera hasta que un propietario configurado tenga una solicitud de revisión o una revisión enviada válida. Si solo ha enviado una revisión `COMMENTED` de confianza y ya no tiene una solicitud pendiente, vuelve a solicitarle revisión en lugar de agotar la espera. Después elige al azar los revisores adicionales que falten sin duplicar los existentes. Una solicitud a un usuario ajeno al grupo de propietarios no cuenta como asignación de propietario.
 
 El caso previsto es un equipo en CODEOWNERS cuya asignación automática de GitHub esté configurada para un miembro. Esa configuración también afecta a otros repositorios que compartan el equipo. La Action no cambia la configuración del equipo ni los requisitos de aprobación de las ramas.
 
@@ -70,7 +70,7 @@ No elimina solicitudes existentes ni reduce a una sola persona las solicitudes q
 ## Reejecuciones y revisiones existentes
 
 - No elimina ni sustituye solicitudes de revisión existentes.
-- Solo cuentan las revisiones de usuarios cuya relación con el repositorio sea `OWNER`, `MEMBER` o `COLLABORATOR`. `APPROVED` y `CHANGES_REQUESTED` cuentan para el mínimo de propietarios y el total; `COMMENTED` solo para el total. En modo direct se puede volver a solicitar revisión a un propietario que solo haya comentado. No cuentan `DISMISSED`, `PENDING`, las revisiones de bots ni las de usuarios con otras relaciones.
+- Las revisiones con relación `OWNER`, `MEMBER` o `COLLABORATOR` son de confianza. Para otras relaciones se consulta si el usuario es colaborador del repositorio: HTTP 204 incluye la revisión, HTTP 404 la excluye y otros errores detienen la ejecución antes de enviar solicitudes. Esto permite reconocer membresías privadas sin confiar en todos los colaboradores externos de código. `APPROVED` y `CHANGES_REQUESTED` cuentan para el mínimo de propietarios y el total; `COMMENTED` solo para el total. En ambos modos se puede volver a solicitar revisión a un propietario que solo haya comentado. No cuentan `DISMISSED`, `PENDING` ni las revisiones de bots.
 - Excluye al autor del PR y a los revisores existentes; elimina duplicados sin distinguir mayúsculas de minúsculas.
 - Los recuentos representan un mínimo de propietarios y un objetivo total. Por defecto, son tres personas con al menos un propietario. El grupo adicional puede incluir a otros propietarios.
 - Las asignaciones manuales cuentan para el total. Si ya se supera el objetivo, se conservan.

@@ -41,6 +41,7 @@ function fixture({
   reviews = [] as Review[],
   members = ['example-owner'],
   status = 200,
+  collaborators = {} as Record<string, number>,
 } = {}) {
   const posts: string[][] = [];
   const calls: string[] = [];
@@ -52,6 +53,11 @@ function fixture({
       calls.push(`${init?.method} ${path}`);
       let data: unknown;
       if (status !== 200) return new Response('sensitive response body', { status });
+      if (path.includes('/collaborators/')) {
+        const login = decodeURIComponent(path.split('/').at(-1) || '');
+        const code = collaborators[login] ?? 404;
+        return new Response(null, { status: code });
+      }
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body));
         posts.push(body.reviewers);
@@ -317,15 +323,17 @@ for (const association of ['OWNER', 'MEMBER', 'COLLABORATOR']) {
     assert.deepEqual(posts, [['example-b']]);
   });
 }
-test('a commented owner alone does not satisfy native owner count', async () => {
+test('native mode requests a comment-only owner again instead of timing out', async () => {
   const { client, posts } = fixture({
-    states: [pr([])],
+    states: [pr(['example-a', 'example-b'])],
     reviews: [
       { user: { login: 'example-owner' }, state: 'COMMENTED', author_association: 'MEMBER' },
     ],
   });
-  await assert.rejects(execute(client), /enable team auto assignment/);
-  assert.deepEqual(posts, []);
+  const result = await execute(client);
+  assert.equal(result.status, 'requested');
+  assert.deepEqual(posts, [['example-owner']]);
+  assert.deepEqual(result.additional, []);
 });
 test('direct mode can request an owner again after a comment-only review', async () => {
   const { client, posts } = fixture({
@@ -388,4 +396,101 @@ test('accepts underscore in team slug but rejects unsafe paths', () => {
       options((name) => (name === 'code-owner-team' ? slug : values[name] || '')),
     );
   }
+});
+
+test('native mode only re-requests owners who have already reviewed', () => {
+  const result = planning({
+    requested: ['example-a', 'example-b'],
+    reviewed: ['example-owner'],
+    owners: ['example-new-owner', 'example-owner'],
+  });
+  assert(!result.waiting);
+  assert.deepEqual(result.requests, ['example-owner']);
+});
+test('native mode still waits if observed owners cannot meet the minimum', () => {
+  assert.deepEqual(
+    planning({
+      requested: [],
+      reviewed: ['example-owner'],
+      owners: ['example-owner', 'example-owner2'],
+      ownerCount: 2,
+    }),
+    { waiting: true },
+  );
+});
+for (const association of ['NONE', 'CONTRIBUTOR']) {
+  test(`private member with ${association} review is recognized through collaborator lookup`, async () => {
+    const { client, posts, calls } = fixture({
+      reviews: [
+        { user: { login: 'example-a' }, state: 'COMMENTED', author_association: association },
+      ],
+      collaborators: { 'example-a': 204 },
+    });
+    await execute(client);
+    assert.deepEqual(posts, [['example-b']]);
+    assert.equal(calls.filter((call) => call.includes('/collaborators/example-a')).length, 1);
+  });
+}
+test('private owner approval satisfies native minimum after collaborator verification', async () => {
+  const { client, posts } = fixture({
+    states: [pr(['example-a', 'example-b'])],
+    reviews: [
+      { user: { login: 'example-owner' }, state: 'APPROVED', author_association: 'CONTRIBUTOR' },
+    ],
+    collaborators: { 'example-owner': 204 },
+  });
+  assert.equal((await execute(client)).status, 'unchanged');
+  assert.deepEqual(posts, []);
+});
+test('private owner comment is re-requested without duplicating additional reviewers', async () => {
+  const { client, posts } = fixture({
+    states: [pr(['example-a', 'example-b'])],
+    reviews: [{ user: { login: 'example-owner' }, state: 'COMMENTED', author_association: 'NONE' }],
+    collaborators: { 'example-owner': 204 },
+  });
+  await execute(client);
+  assert.deepEqual(posts, [['example-owner']]);
+});
+test('collaborator lookup caches results across reviews and native polling', async () => {
+  const { client, calls, posts } = fixture({
+    states: [pr([]), pr()],
+    reviews: [
+      { user: { login: 'example-a' }, state: 'COMMENTED', author_association: 'NONE' },
+      { user: { login: 'EXAMPLE-A' }, state: 'COMMENTED', author_association: 'CONTRIBUTOR' },
+      { user: { login: 'example-external' }, state: 'COMMENTED', author_association: 'NONE' },
+    ],
+    collaborators: { 'example-a': 204 },
+  });
+  await execute(client);
+  assert.deepEqual(posts, [['example-b']]);
+  assert.equal(calls.filter((call) => call.includes('/collaborators/example-a')).length, 1);
+  assert.equal(calls.filter((call) => call.includes('/collaborators/example-external')).length, 1);
+});
+for (const code of [401, 403, 429, 500]) {
+  test(`collaborator lookup HTTP ${code} fails without assigning extra reviewers`, async () => {
+    const { client, posts } = fixture({
+      reviews: [{ user: { login: 'example-a' }, state: 'COMMENTED', author_association: 'NONE' }],
+      collaborators: { 'example-a': code },
+    });
+    await assert.rejects(execute(client), new RegExp(`HTTP ${code}`));
+    assert.deepEqual(posts, []);
+  });
+}
+test('trusted associations and irrelevant reviews do not need collaborator lookup', async () => {
+  const { client, calls } = fixture({
+    reviews: [
+      { user: { login: 'example-a' }, state: 'COMMENTED', author_association: 'MEMBER' },
+      {
+        user: { login: 'example-bot', type: 'Bot' },
+        state: 'COMMENTED',
+        author_association: 'NONE',
+      },
+      { user: { login: 'example-old' }, state: 'DISMISSED', author_association: 'NONE' },
+      { user: { login: 'example-pending' }, state: 'PENDING', author_association: 'NONE' },
+      { user: { login: 'example-author' }, state: 'COMMENTED', author_association: 'NONE' },
+      { user: null, state: 'COMMENTED', author_association: 'NONE' },
+    ],
+  });
+  await execute(client);
+  assert(!calls.some((call) => call.includes('/collaborators/')));
 });

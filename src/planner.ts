@@ -63,10 +63,15 @@ export function plan({
   const ownerParticipation = new Set(normalize([...requested, ...ownerReviewed]));
   const existingOwners = ownerPool.filter((login) => ownerParticipation.has(login));
   const missingOwners = Math.max(0, ownerCount - existingOwners.length);
-  if (missingOwners && mode === 'native') return { waiting: true };
-  const availableOwners = ownerPool.filter((login) => !ownerParticipation.has(login));
-  if (availableOwners.length < missingOwners)
+  const previouslyReviewed = new Set(normalize(reviewed));
+  const availableOwners = ownerPool.filter(
+    (login) =>
+      !ownerParticipation.has(login) && (mode === 'direct' || previouslyReviewed.has(login)),
+  );
+  if (availableOwners.length < missingOwners) {
+    if (mode === 'native') return { waiting: true };
     throw new Error('Not enough eligible code-owner candidates.');
+  }
   const selectedOwners = pick(availableOwners, missingOwners, random);
   for (const login of selectedOwners) occupied.add(login);
   const missingAdditional = Math.max(0, ownerCount + additionalCount - occupied.size);

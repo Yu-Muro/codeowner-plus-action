@@ -1,4 +1,12 @@
 import { integer, plan, usernames } from './planner.js';
+export class GitHubApiError extends Error {
+    status;
+    constructor(method, status) {
+        super(`GitHub API ${method} failed with HTTP ${status}. Check token permissions and reviewer access.`);
+        this.name = 'GitHubApiError';
+        this.status = status;
+    }
+}
 export class GitHubClient {
     base;
     token;
@@ -27,7 +35,7 @@ export class GitHubClient {
             redirect: 'error',
         });
         if (!response.ok) {
-            throw new Error(`GitHub API ${method} failed with HTTP ${response.status}. Check token permissions and reviewer access.`);
+            throw new GitHubApiError(method, response.status);
         }
         return (response.status === 204 ? null : await response.json());
     }
@@ -84,7 +92,8 @@ export async function run({ event, eventName, config, client, sleep = (ms) => ne
     const number = prEvent.number ?? event.number;
     if (number === undefined || !Number.isSafeInteger(number) || number < 1)
         throw new Error('Invalid pull request number.');
-    const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${number}`;
+    const repositoryPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+    const base = `${repositoryPath}/pulls/${number}`;
     let current = await client.request('GET', base);
     const skipped = () => current.draft || current.state !== 'open';
     const empty = { owners: [], additional: [], requests: [] };
@@ -98,13 +107,42 @@ export async function run({ event, eventName, config, client, sleep = (ms) => ne
         const members = await client.list(`/orgs/${encodeURIComponent(org)}/teams/${encodeURIComponent(team)}/members`);
         owners = [...new Set([...owners, ...members.map((member) => member.login.toLowerCase())])];
     }
+    const collaboratorCache = new Map();
+    const isTrusted = async (review) => {
+        const user = review.user;
+        if (!user ||
+            user.type === 'Bot' ||
+            user.login.toLowerCase() === current.user.login.toLowerCase() ||
+            !['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'].includes(review.state))
+            return false;
+        if (['OWNER', 'MEMBER', 'COLLABORATOR'].includes(review.author_association))
+            return true;
+        const login = user.login.toLowerCase();
+        if (collaboratorCache.has(login))
+            return collaboratorCache.get(login) === true;
+        try {
+            await client.request('GET', `${repositoryPath}/collaborators/${encodeURIComponent(login)}`);
+            collaboratorCache.set(login, true);
+            return true;
+        }
+        catch (error) {
+            if (!(error instanceof GitHubApiError) || error.status !== 404)
+                throw error;
+            collaboratorCache.set(login, false);
+            return false;
+        }
+    };
     for (let elapsed = 0;; elapsed += 5) {
         if (elapsed > 0)
             current = await client.request('GET', base);
         if (skipped())
             return { ...empty, status: 'skipped' };
         const reviews = await client.list(`${base}/reviews`);
-        const trustedReviews = reviews.filter((review) => ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(review.author_association));
+        const trustedReviews = [];
+        for (const review of reviews) {
+            if (await isTrusted(review))
+                trustedReviews.push(review);
+        }
         const reviewersFor = (states) => trustedReviews.flatMap((review) => {
             const user = review.user;
             return user && user.type !== 'Bot' && states.includes(review.state) ? [user.login] : [];

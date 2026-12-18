@@ -49,13 +49,13 @@ Provide at least one of the following. If both are supplied, their candidates ar
 
 This action does not parse CODEOWNERS patterns or determine ownership for each changed file. You must keep the configured candidates aligned with the code owners of the affected files. When using a team, we recommend listing that team itself in CODEOWNERS.
 
-Team lookup requires permission to read organization members. Do not assume the default `GITHUB_TOKEN` can access team membership. If needed, supply a GitHub App token through `token` with Pull requests write permission for the repository and Members read permission for the organization. Supplying a username list does not require team lookup.
+Team lookup requires permission to read organization members. Do not assume the default `GITHUB_TOKEN` can access team membership. If needed, supply a GitHub App token through `token` with Pull requests write permission for the repository and Members read permission for the organization. Supplying a username list does not require team lookup. Reviewer collaborator lookup uses repository Metadata read permission for GitHub App and fine-grained tokens. Results are cached per user for the duration of a run.
 
 ## Selection modes
 
 ### native (default)
 
-Waits for GitHub to assign code owners. Once a user in the configured code owner pool has a review request or a submitted `APPROVED` or `CHANGES_REQUESTED` review, the action randomly selects any missing additional reviewers. A request to someone outside that pool does not count as code owner assignment.
+Waits for a configured code owner to have a review request or a qualifying submitted review. If an owner has only submitted a trusted `COMMENTED` review and no request remains, the action re-requests that owner instead of timing out. It then randomly fills missing additional slots without duplicating existing reviewers. A request to someone outside the configured owner pool does not count as code owner assignment.
 
 The intended setup is a team listed in CODEOWNERS with GitHub team auto assignment configured to select one member. That team setting also affects other repositories using the same team. This action does not modify team settings or branch approval requirements.
 
@@ -70,7 +70,7 @@ This mode also preserves existing requests. It does not reduce requests that Git
 ## Reruns and existing reviews
 
 - Existing review requests are never removed or replaced.
-- Only reviews from users associated with the repository as `OWNER`, `MEMBER`, or `COLLABORATOR` count. `APPROVED` and `CHANGES_REQUESTED` count toward both the code owner and total targets; `COMMENTED` counts only toward the total. A code owner who only commented may be requested again in direct mode. `DISMISSED`, `PENDING`, bot reviews, and reviews from other associations do not count.
+- Reviews with `OWNER`, `MEMBER`, or `COLLABORATOR` association are trusted. For other associations, repository collaborator lookup confirms access: HTTP 204 includes the review, HTTP 404 excludes it, and other API failures stop the run before requests are sent. This also covers private organization memberships without trusting all external contributors. `APPROVED` and `CHANGES_REQUESTED` count toward both the owner and total targets; `COMMENTED` counts only toward the total. Comment-only owners can be re-requested in either mode. `DISMISSED`, `PENDING`, and bot reviews do not count.
 - The PR author and existing reviewers are excluded. Usernames are deduplicated without regard to case.
 - Counts specify a minimum number of code owners and a target total. The default is three people, including at least one code owner. The additional candidate pool may include other code owners.
 - Manually added reviewers count toward the total. Existing reviewers above the target are preserved.
