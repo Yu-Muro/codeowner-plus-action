@@ -23,7 +23,7 @@ function pick(pool, count, random) {
     }
     return result.slice(0, count);
 }
-export function plan({ author, owners, candidates, requested = [], reviewed = [], ownerReviewed = [], ownerCount = 1, additionalCount = 2, mode = 'native', random = Math.random, }) {
+export function plan({ author, owners, candidates, requested = [], reviewed = [], ownerReviewed = [], ownerCount = 1, additionalCount = 2, mode = 'native', fallback = false, random = Math.random, }) {
     const normalize = (values) => [...new Set(values.map((value) => value.toLowerCase()))].filter((value) => value !== author.toLowerCase());
     const ownerPool = normalize(owners);
     const occupied = new Set(normalize([...requested, ...reviewed]));
@@ -31,7 +31,8 @@ export function plan({ author, owners, candidates, requested = [], reviewed = []
     const existingOwners = ownerPool.filter((login) => ownerParticipation.has(login));
     const missingOwners = Math.max(0, ownerCount - existingOwners.length);
     const previouslyReviewed = new Set(normalize(reviewed));
-    const availableOwners = ownerPool.filter((login) => !ownerParticipation.has(login) && (mode === 'direct' || previouslyReviewed.has(login)));
+    const availableOwners = ownerPool.filter((login) => !ownerParticipation.has(login) &&
+        (mode === 'direct' || (fallback && previouslyReviewed.has(login))));
     if (availableOwners.length < missingOwners) {
         if (mode === 'native')
             return { waiting: true };

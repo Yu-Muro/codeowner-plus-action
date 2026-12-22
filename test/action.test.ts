@@ -402,6 +402,7 @@ test('native mode only re-requests owners who have already reviewed', () => {
   const result = planning({
     requested: ['example-a', 'example-b'],
     reviewed: ['example-owner'],
+    fallback: true,
     owners: ['example-new-owner', 'example-owner'],
   });
   assert(!result.waiting);
@@ -493,4 +494,71 @@ test('trusted associations and irrelevant reviews do not need collaborator looku
   });
   await execute(client);
   assert(!calls.some((call) => call.includes('/collaborators/')));
+});
+
+test('native planning waits before the fallback deadline even for a commented owner', () => {
+  assert.deepEqual(
+    planning({ requested: ['example-a', 'example-b'], reviewed: ['example-owner'] }),
+    { waiting: true },
+  );
+});
+test('native mode waits for delayed GitHub assignment without re-requesting the old owner', async () => {
+  const { client, posts } = fixture({
+    states: [pr([]), pr(['example-owner2'])],
+    reviews: [
+      { user: { login: 'example-owner' }, state: 'COMMENTED', author_association: 'MEMBER' },
+    ],
+  });
+  const waits: number[] = [];
+  const result = await execute(client, {
+    config: { ...config, owners: ['example-owner', 'example-owner2'], waitSeconds: 10 },
+    sleep: async (ms: number) => {
+      assert.deepEqual(posts, []);
+      waits.push(ms);
+    },
+  });
+  assert.deepEqual(waits, [5000]);
+  assert.deepEqual(result.owners, ['example-owner2']);
+  assert.equal(posts[0].length, 1);
+  assert(!posts[0].includes('example-owner'));
+  assert(!posts[0].includes('example-owner2'));
+});
+test('native mode re-requests a commented owner only after the complete wait expires', async () => {
+  const { client, posts } = fixture({
+    states: [pr(['example-a', 'example-b'])],
+    reviews: [
+      { user: { login: 'example-owner' }, state: 'COMMENTED', author_association: 'MEMBER' },
+    ],
+  });
+  const waits: number[] = [];
+  const result = await execute(client, {
+    config: { ...config, waitSeconds: 7 },
+    sleep: async (ms: number) => {
+      assert.deepEqual(posts, []);
+      waits.push(ms);
+    },
+  });
+  assert.deepEqual(waits, [5000, 2000]);
+  assert.equal(result.status, 'requested');
+  assert.deepEqual(posts, [['example-owner']]);
+  assert.deepEqual(result.additional, []);
+});
+test('native dry-run fallback waits without sending requests', async () => {
+  const { client, posts } = fixture({
+    states: [pr(['example-a', 'example-b'])],
+    reviews: [
+      { user: { login: 'example-owner' }, state: 'COMMENTED', author_association: 'MEMBER' },
+    ],
+  });
+  let waited = 0;
+  const result = await execute(client, {
+    config: { ...config, dryRun: true },
+    sleep: async (ms: number) => {
+      waited += ms;
+    },
+  });
+  assert.equal(waited, 5000);
+  assert.equal(result.status, 'planned');
+  assert.deepEqual(result.requests, ['example-owner']);
+  assert.deepEqual(posts, []);
 });

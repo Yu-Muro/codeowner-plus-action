@@ -158,6 +158,7 @@ export async function run({ event, eventName, config, client, sleep = (ms) => ne
                 .map((user) => user.login),
             reviewed,
             ownerReviewed,
+            fallback: elapsed >= config.waitSeconds,
             random,
         });
         if (result.waiting) {

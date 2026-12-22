@@ -55,7 +55,7 @@ Die Teamabfrage benötigt Leserechte für Organisationsmitglieder. Es wird nicht
 
 ### native (Standard)
 
-Wartet, bis eine konfigurierte codeverantwortliche Person eine Review-Anfrage oder ein gültiges abgegebenes Review hat. Liegt nur ein vertrauenswürdiges `COMMENTED`-Review ohne ausstehende Anfrage vor, wird diese Person erneut angefragt, statt auf eine Zeitüberschreitung zu warten. Anschließend werden fehlende zusätzliche Reviewer ohne Duplikate zufällig ausgewählt. Eine Anfrage an eine Person außerhalb des konfigurierten Kreises zählt nicht als Zuweisung eines Codeverantwortlichen.
+Wartet, bis eine konfigurierte codeverantwortliche Person eine Review-Anfrage oder ein gültiges abgegebenes Review hat. Liegt nur ein vertrauenswürdiges `COMMENTED`-Review ohne ausstehende Anfrage vor, wartet die Action zunächst bis zum Ablauf von `wait-seconds` auf die native Zuweisung und fragt diese Person erst danach als Rückfalloption erneut an. Anschließend werden fehlende zusätzliche Reviewer ohne Duplikate zufällig ausgewählt. Eine Anfrage an eine Person außerhalb des konfigurierten Kreises zählt nicht als Zuweisung eines Codeverantwortlichen.
 
 Vorgesehen ist ein Team in CODEOWNERS, dessen automatische GitHub-Zuweisung auf eine Person eingestellt ist. Diese Teameinstellung wirkt sich auch auf andere Repositories aus, die dasselbe Team nutzen. Die Action ändert weder Teameinstellungen noch Genehmigungsanforderungen für Branches.
 

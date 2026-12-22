@@ -189,6 +189,7 @@ export async function run({
         .map((user) => user.login),
       reviewed,
       ownerReviewed,
+      fallback: elapsed >= config.waitSeconds,
       random,
     });
     if (result.waiting) {

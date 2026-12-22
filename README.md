@@ -55,7 +55,7 @@ Team lookup requires permission to read organization members. Do not assume the 
 
 ### native (default)
 
-Waits for a configured code owner to have a review request or a qualifying submitted review. If an owner has only submitted a trusted `COMMENTED` review and no request remains, the action re-requests that owner instead of timing out. It then randomly fills missing additional slots without duplicating existing reviewers. A request to someone outside the configured owner pool does not count as code owner assignment.
+Waits for a configured code owner to have a review request or a qualifying submitted review. If an owner has only submitted a trusted `COMMENTED` review and no request remains, the action first waits for native assignment until `wait-seconds` expires, then re-requests that owner only as a fallback. It then randomly fills missing additional slots without duplicating existing reviewers. A request to someone outside the configured owner pool does not count as code owner assignment.
 
 The intended setup is a team listed in CODEOWNERS with GitHub team auto assignment configured to select one member. That team setting also affects other repositories using the same team. This action does not modify team settings or branch approval requirements.
 

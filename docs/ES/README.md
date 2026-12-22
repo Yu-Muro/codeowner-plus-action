@@ -55,7 +55,7 @@ Consultar el equipo requiere permiso de lectura de los miembros de la organizaci
 
 ### native (predeterminado)
 
-Espera hasta que un propietario configurado tenga una solicitud de revisión o una revisión enviada válida. Si solo ha enviado una revisión `COMMENTED` de confianza y ya no tiene una solicitud pendiente, vuelve a solicitarle revisión en lugar de agotar la espera. Después elige al azar los revisores adicionales que falten sin duplicar los existentes. Una solicitud a un usuario ajeno al grupo de propietarios no cuenta como asignación de propietario.
+Espera hasta que un propietario configurado tenga una solicitud de revisión o una revisión enviada válida. Si solo ha enviado una revisión `COMMENTED` de confianza y ya no tiene una solicitud pendiente, primero espera la asignación nativa hasta que transcurra `wait-seconds` y solo entonces vuelve a solicitarle revisión como alternativa. Después elige al azar los revisores adicionales que falten sin duplicar los existentes. Una solicitud a un usuario ajeno al grupo de propietarios no cuenta como asignación de propietario.
 
 El caso previsto es un equipo en CODEOWNERS cuya asignación automática de GitHub esté configurada para un miembro. Esa configuración también afecta a otros repositorios que compartan el equipo. La Action no cambia la configuración del equipo ni los requisitos de aprobación de las ramas.
 

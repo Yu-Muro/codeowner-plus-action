@@ -41,6 +41,7 @@ export function plan({
   ownerCount = 1,
   additionalCount = 2,
   mode = 'native',
+  fallback = false,
   random = Math.random,
 }: {
   author: string;
@@ -52,6 +53,7 @@ export function plan({
   ownerCount?: number;
   additionalCount?: number;
   mode?: 'native' | 'direct';
+  fallback?: boolean;
   random?: () => number;
 }): Plan | { waiting: true } {
   const normalize = (values: string[]) =>
@@ -66,7 +68,8 @@ export function plan({
   const previouslyReviewed = new Set(normalize(reviewed));
   const availableOwners = ownerPool.filter(
     (login) =>
-      !ownerParticipation.has(login) && (mode === 'direct' || previouslyReviewed.has(login)),
+      !ownerParticipation.has(login) &&
+      (mode === 'direct' || (fallback && previouslyReviewed.has(login))),
   );
   if (availableOwners.length < missingOwners) {
     if (mode === 'native') return { waiting: true };
