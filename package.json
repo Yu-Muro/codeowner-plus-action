@@ -1,0 +1,26 @@
+{
+  "name": "codeowner-plus-action",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Preserve code-owner reviews and add distinct reviewers.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.test.json",
+    "test": "pnpm run build && node --test test/*.test.ts",
+    "format": "biome format --write .",
+    "lint": "biome lint .",
+    "lint:fix": "biome check --write .",
+    "lint:ci": "biome ci ."
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

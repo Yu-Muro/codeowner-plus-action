@@ -1,0 +1,47 @@
+name: Codeowner Plus
+description: Preserve code-owner reviews and add distinct reviewers without replacing existing requests.
+author: Codeowner Plus contributors
+branding:
+  icon: user-plus
+  color: blue
+inputs:
+  token:
+    description: Repository token; team lookup also requires permission to read organization members.
+    required: false
+    default: ${{ github.token }}
+  code-owner-reviewers:
+    description: Comma-separated or newline-separated code-owner usernames. Must match your ownership configuration.
+    required: false
+  code-owner-team:
+    description: Optional org/team whose members are code-owner candidates. Requires organization member read access.
+    required: false
+  reviewers:
+    description: Comma-separated or newline-separated additional reviewer candidates.
+    required: false
+  code-owner-count:
+    description: Minimum number of distinct code-owner reviewers.
+    default: "1"
+  additional-reviewer-count:
+    description: Number of additional distinct reviewers.
+    default: "2"
+  mode:
+    description: native waits for GitHub code-owner assignment; direct selects from the supplied owner pool.
+    default: native
+  wait-seconds:
+    description: Maximum time to wait for native assignment, from 0 to 300 seconds.
+    default: "60"
+  dry-run:
+    description: Calculate and output the plan without requesting reviews.
+    default: "false"
+outputs:
+  code-owner-reviewers:
+    description: JSON array of all recognized or newly selected code-owner reviewers, including those above the minimum count.
+  additional-reviewers:
+    description: JSON array of additional reviewers selected by this run.
+  requested-reviewers:
+    description: JSON array of new review requests, or planned requests in dry-run mode.
+  status:
+    description: requested, planned, unchanged, or skipped.
+runs:
+  using: node24
+  main: dist/index.js
