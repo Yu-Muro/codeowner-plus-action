@@ -166,6 +166,36 @@ test('supports multiple required owner reviewers', () => {
   assert.equal(result.owners.length, 2);
   assert.equal(result.requests.length, 3);
 });
+test('direct mode requests only the configured number of owners from a larger pool', async () => {
+  const owners = [
+    'example-owner',
+    'example-owner2',
+    'example-owner3',
+    'example-owner4',
+    'example-owner5',
+  ];
+  const { client, posts } = fixture({ states: [pr([])] });
+  const result = await execute(client, {
+    config: { ...config, mode: 'direct', owners, candidates: ['example-a', 'example-b'] },
+  });
+
+  assert.equal(result.status, 'requested');
+  assert.equal(result.owners.length, 1);
+  assert(owners.includes(result.owners[0]));
+  assert.deepEqual(new Set(result.additional), new Set(['example-a', 'example-b']));
+  assert.deepEqual(posts, [[...result.owners, ...result.additional]]);
+});
+test('native mode keeps every assigned owner when they exceed the total target', async () => {
+  const owners = ['example-owner', 'example-owner2', 'example-owner3', 'example-owner4'];
+  const { client, calls } = fixture({ states: [pr(owners)] });
+  const result = await execute(client, { config: { ...config, owners } });
+
+  assert.equal(result.status, 'unchanged');
+  assert.deepEqual(result.owners, owners);
+  assert.deepEqual(result.additional, []);
+  assert.deepEqual(result.requests, []);
+  assert(calls.every((call) => call.startsWith('GET ')));
+});
 test('integration waits for native owner before POST', async () => {
   const { client, posts, calls } = fixture({ states: [pr([]), pr()] });
   const result = await execute(client);
